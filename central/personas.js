@@ -1,4 +1,4 @@
-/* Central SuperAdds · Personas · montado em 30/11/2026 02:57 (central/montar.py). Não edite aqui: edite ui/ e paginas/. */
+/* Central SuperAdds · Personas · montado em 01/12/2026 02:42 (central/montar.py). Não edite aqui: edite ui/ e paginas/. */
 (function () {
 "use strict";
 var CFG = {"pagina": "personas", "titulo": "Personas", "alvo": "central-superadds", "porteiro": "https://superadds-central.mkt-7c4.workers.dev", "dados": ["https://raw.githubusercontent.com/SupertrocoWeb/painel/main/central/personas.json", "https://cdn.jsdelivr.net/gh/SupertrocoWeb/painel@main/central/personas.json"], "sessao_continua": false, "paginas": [{"id": "inicio", "nome": "Início", "icone": "casa", "url": "https://supertroco-4.rds.land/inicio"}, {"id": "conversas", "nome": "Conversas", "icone": "conversa", "url": "https://retail-media.superadds.com.br/superadds-conversas"}, {"id": "personas", "nome": "Personas", "icone": "pessoas", "url": "https://retail-media.superadds.com.br/super-adds-personas", "abas": [{"id": "visao", "nome": "Visão geral"}, {"id": "comportamento", "nome": "Comportamento"}, {"id": "rotina", "nome": "Rotina"}, {"id": "pessoas", "nome": "Pessoas"}, {"id": "conversas", "nome": "Conversas"}]}, {"id": "financeiro", "nome": "Financeiro", "icone": "carteira", "url": "https://retail-media.superadds.com.br/superadds-financeiro"}, {"id": "estrategia", "nome": "Estratégia", "icone": "alvo", "url": "https://retail-media.superadds.com.br/superadds-estrategias"}, {"id": "ia", "nome": "Cérebro (IA)", "icone": "ia", "url": "https://retail-media.superadds.com.br/superadds-ia-brain", "abas": [{"id": "visao", "nome": "Visão geral"}, {"id": "por-dentro", "nome": "Por dentro"}]}, {"id": "dev", "nome": "Desenvolvedor", "icone": "codigo", "url": "https://retail-media.superadds.com.br/superadds-for-devs"}, {"id": "orcamento", "nome": "Orçamento", "icone": "calc", "url": "https://retail-media.superadds.com.br/superadds-base"}]};
@@ -1018,6 +1018,10 @@ function perComportamento(ui, d, s, ev, cx) {
     perCartao("Gênero", "", perDist(ui, d, idx, "genero")) +
     perCartao("Classe estimada", "pela renda do bureau", perDist(ui, d, idx, "classe", PER_ORDEM.classe)) +
     perCartao("Faixa de renda", "", perDist(ui, d, idx, "renda", PER_ORDEM.renda)) + "</div>";
+  if (d.conversas && d.conversas.radar) {
+    h += ui.secao("Por produto e template", "a base inteira, sem os filtros do topo · o radar das Conversas, refeito todo dia");
+    h += perCvProdutos(ui, d.conversas, false);
+  }
   h += '<div style="margin-top:14px">' + perIA(ui, d, "comportamento") + "</div>";
   return h;
 }
@@ -1224,9 +1228,135 @@ var PER_COLS = [
 // Os nomes das deduções são da IA (comportamento/conversas.py). Aqui só se mostra o que ela propôs e o que o teste disse.
 var PER_CV_SIT = { "valendo": ["Valendo", "bom"], "confirmada na prova": ["Confirmada na prova", "bom"], "proposta": ["Em teste", "atencao"],
                    "não deu para testar": ["Base pequena para testar", "neutro"], "não se sustentou": ["Não se sustentou", "critico"],
-                   "substituída": ["Substituída", "neutro"], "encerrada": ["Encerrada", "neutro"] };
+                   "substituída": ["Substituída", "neutro"], "encerrada": ["Encerrada", "neutro"], "unida": ["Unida a outra", "neutro"] };
 var PER_CV_EFEITO = { nao_conta: "não conta como prova de que a pessoa viu ou reagiu", interesse: "conta como interesse", recusa: "conta como recusa",
-                      neutro: "a pessoa viu, sem ser interesse nem recusa", perfil: "um perfil da pessoa" };
+                      neutro: "a pessoa viu, sem ser interesse nem recusa", perfil: "um perfil da pessoa",
+                      padrao: "um padrão de comportamento nos envios (não muda as contas)" };
+var PER_CV_SOBRE = { mensagem: "Sobre a mensagem", pessoa: "Sobre a pessoa", envio: "Sobre o envio (produto e template)" };
+var PER_CV_NOV = { produto_novo: "Produto novo", template_novo: "Template novo", sem_catalogo: "Template sem catálogo", diferenca: "Diferença",
+                   mudanca: "Mudança", frase_nova: "Frase nova nas respostas" };
+var PER_CV_NOV_SIT = { "novo": ["Nova", "atencao"], "em investigação": ["Em investigação", "atencao"], "explicado": ["Explicada pela IA", "bom"],
+                       "encerrado": ["Encerrada", "neutro"] };
+var PER_CV_DIARIO = { proposta: "proposta(s)", confirmou: "confirmada(s) na prova", valendo: "passou(aram) a valer", caiu: "caiu(íram)",
+                      unida: "unida(s) a outra", disputa: "disputa(s)", contestada: "contestada(s)", recusada: "recusada(s) antes do teste",
+                      novidade: "novidade(s)", lei: "lei(s) nova(s) ou encerrada(s)", esquecida: "esquecida(s)", catalogo: "catálogo(s) preenchido(s)",
+                      consolidacao: "resumo da semana", "sem base": "sem base para testar" };
+
+// O radar: cada produto e template nos envios e nas conversas (o mesmo bloco aparece em Comportamento e em Conversas)
+function perCvProdutos(ui, c, titulo) {
+  var f = ui.fmt, esc = ui.esc, rd = c && c.radar;
+  if (!rd || !(rd.produtos || []).length) return "";
+  var marca = {};
+  (c.novidades || []).forEach(function (v) {
+    if (v.status === "encerrado") return;
+    if (v.tipo === "produto_novo" || v.tipo === "template_novo") marca[v.sobre] = (marca[v.sobre] || "") + ui.tag("Novo", "atencao");
+    if (v.tipo === "sem_catalogo") marca[v.sobre] = (marca[v.sobre] || "") + ui.tag("Sem catálogo", "critico");
+  });
+  var pct = function (v) { return v == null ? "—" : f.pct(v); };
+  var cols = function (rot) {
+    return [
+      { t: rot, esq: true, html: true, k: function (l) {
+        return "<b>" + esc(l.nome) + "</b> " + (marca[l.nome] || "") + (l.produto ? '<small style="display:block;color:var(--mudo)">' + esc(l.produto) + "</small>" : "");
+      } },
+      { t: "Desde", k: "de", f: function (v) { return v ? f.data(v) : "—"; } },
+      { t: "Envios", k: "envios", f: f.num },
+      { t: "Entrega", k: "entrega_pct", f: pct },
+      { t: "Leitura", k: "leitura_pct", f: pct },
+      { t: "Leitura em 7 dias", k: function (l) { return (l.ultimos_7 || {}).leitura_pct; }, f: pct },
+      { t: "Típico até ler", k: "mediana_min", f: function (v) { return v == null ? "—" : f.num(v) + " min"; } },
+      { t: "Cliques por lidas", k: "clique_pct", f: pct },
+      { t: "Escreveram", k: "escreveram_mil", f: function (v) { return v == null ? "—" : f.num(v, 1) + " por mil"; } },
+      { t: "Gente entre quem escreveu", k: "gente_pct", f: pct }];
+  };
+  var dica = "leitura = lidas por entregues · cliques por lidas: a Meta conta o template inteiro · escreveram: envios em que a pessoa escreveu em até 72 h · " +
+    "gente: parte desses em que alguma mensagem não é robô, pelas deduções que valem";
+  return (titulo === false ? "" : ui.secao("Por produto e template", "todos os envios até " + f.data(rd.ate) + " · " + dica)) +
+    '<div class="cartao"><div class="topo"><div><h3>Por produto</h3></div></div>' + ui.tabela(cols("Produto"), rd.produtos, { min: 980 }) + "</div>" +
+    '<div class="cartao" style="margin-top:14px"><div class="topo"><div><h3>Por template</h3></div></div>' + ui.tabela(cols("Template"), rd.templates || [], { min: 980 }) + "</div>";
+}
+
+function perCvNovidades(ui, c) {
+  var f = ui.fmt, esc = ui.esc, ordem = { alta: 0, "média": 1, baixa: 2 }, nov = (c.novidades || []).slice();
+  var grav = function (v) { return ordem.hasOwnProperty(v.gravidade) ? ordem[v.gravidade] : 3; };
+  var tipo = { produto_novo: 0, template_novo: 1, sem_catalogo: 2, diferenca: 3, mudanca: 4, frase_nova: 5 };
+  nov.sort(function (a, b) {
+    var tp = function (v) { return tipo.hasOwnProperty(v.tipo) ? tipo[v.tipo] : 9; };
+    return (a.status === "encerrado") - (b.status === "encerrado") || grav(a) - grav(b) || tp(a) - tp(b) ||
+      String(b.primeiro || "").localeCompare(String(a.primeiro || ""));
+  });
+  var h = ui.secao("O que mudou", "o radar olha cada template e produto nos envios e nas conversas, todo dia · a IA investiga primeiro o que é novo");
+  var cat = (c.catalogo_ia || []).filter(function (x) { return !x.confirmado; });
+  if (cat.length) {
+    h += ui.aviso("A IA preencheu sozinha o catálogo de " + cat.length + " template(s) novo(s): " + cat.map(function (x) {
+      return "<b>" + esc(x.template) + "</b> → " + esc(x.produto) + (x.anunciante ? " (" + esc(x.anunciante) + ")" : "");
+    }).join(", ") + ". Confira no catalogo_templates.csv, na pasta comportamento: a linha diz \"proposto pela IA — confira\".", "info");
+  }
+  if (!nov.length) return h + '<div class="cartao"><p class="cv-nota">Nada novo nos últimos dias.</p></div>';
+  var abertas = nov.filter(function (v) { return v.status !== "encerrado"; });
+  var cartao = function (v) {
+    var st = PER_CV_NOV_SIT[v.status] || [v.status, "neutro"], con = v.conclusoes || [], ult = con[con.length - 1];
+    return '<div class="cartao"><div class="topo"><div><h3>' + esc(PER_CV_NOV[v.tipo] || v.tipo) + '</h3><div class="cap">' +
+      esc((v.status === "encerrado" ? "o radar viu de " + f.data(v.primeiro) + " a " + f.data(v.ate) : "o radar viu em " + f.data(v.primeiro)) +
+          (v.vezes > 1 ? " · visto em " + v.vezes + " rodadas" : "")) + "</div></div>" + ui.tag(st[0], st[1]) + "</div><p>" + esc(v.texto) + "</p>" +
+      (ult ? '<div class="cv-teste"><b>O que a IA concluiu</b><small>' + esc((ult.por || "IA") + " · " + f.data(ult.dia)) + '</small><p style="margin-top:6px">' +
+             esc(ult.texto) + "</p></div>" : '<p class="cv-nota">A IA ainda não concluiu nada sobre isto: entra na próxima investigação.</p>') + "</div>";
+  };
+  h += '<div class="grade g3 cv-deds">' + abertas.slice(0, 9).map(cartao).join("") + "</div>";
+  var resto = nov.filter(function (v) { return v.status === "encerrado"; }).concat(abertas.slice(9));
+  if (resto.length) {
+    h += ui.retratil({ id: "per-cv-nov-resto", titulo: "Outras novidades", icone: "relogio", sub: esc(resto.length + " encerrada(s) nos últimos 7 dias ou abaixo das principais"),
+                       corpo: '<div class="grade g3 cv-deds">' + resto.map(cartao).join("") + "</div>" });
+  }
+  return h;
+}
+
+function perCvLeis(ui, c) {
+  var f = ui.fmt, esc = ui.esc, leis = c.leis || [], vivas = leis.filter(function (l) { return !l.ate; }), foram = leis.filter(function (l) { return l.ate; });
+  var sab = c.o_que_sabemos, h = "";
+  if (!vivas.length && !(sab && (sab.itens || []).length)) return "";
+  h += ui.secao("O que a IA sabe hoje", "as leis: deduções que resistiram ao teste duas vezes e diferenças do radar que se repetem · a força cai se nada confirma de novo");
+  var item = function (l) {
+    return "<li>" + ui.tag("Força " + f.num(l.forca || 0), (l.forca || 0) >= 60 ? "bom" : "neutro") + "<span><b>" + esc(l.texto) + "</b><small>" +
+      esc((l.fonte === "radar" ? "radar dos envios" : "dedução " + l.fonte) + " · desde " + f.data(l.desde) + (l.ate ? " até " + f.data(l.ate) : "") +
+          (l.evidencia ? " · " + l.evidencia : "")) + "</small></span></li>";
+  };
+  var lados = [];
+  if (sab && (sab.itens || []).length) {
+    lados.push('<div class="cartao"><div class="topo"><div><h3>Resumo da semana</h3><div class="cap">' + esc((sab.por || "IA") + " · " + f.data(sab.dia)) +
+      '</div></div></div><ul class="cv-lista">' + sab.itens.map(function (x) {
+        return "<li>" + ui.icone("check") + "<span>" + esc(x.texto) + (x.evidencias && x.evidencias.length ? "<small>" + esc("com base em " + x.evidencias.join(", ")) + "</small>" : "") + "</span></li>";
+      }).join("") + "</ul></div>");
+  }
+  lados.push('<div class="cartao"><div class="topo"><div><h3>Leis</h3><div class="cap">' + esc(vivas.length + " valendo") + '</div></div></div><ul class="cv-lista">' +
+    vivas.map(item).join("") + "</ul></div>");
+  h += '<div class="grade g' + lados.length + '">' + lados.join("") + "</div>";
+  if (foram.length) {
+    h += ui.retratil({ id: "per-cv-leis-foram", titulo: "Deixaram de valer", icone: "xis", sub: esc(foram.length + " lei(s) nos últimos 60 dias"),
+                       corpo: '<div class="cartao"><ul class="cv-lista">' + foram.map(item).join("") + "</ul></div>" });
+  }
+  return h;
+}
+
+function perCvDiario(ui, c) {
+  var f = ui.fmt, esc = ui.esc, di = c.diario || [];
+  if (!di.length) return "";
+  var pri = { valendo: 0, confirmou: 1, caiu: 2, unida: 3, disputa: 4, contestada: 5, catalogo: 6, consolidacao: 7, novidade: 8, proposta: 9,
+              recusada: 10, esquecida: 11, lei: 12 };
+  var peso = function (it) { return pri.hasOwnProperty(it.tipo) ? pri[it.tipo] : 20; };
+  var linha = function (x) {
+    x = Object.assign({}, x, { itens: (x.itens || []).slice().sort(function (a, b) { return peso(a) - peso(b); }) });
+    var cont = x.contagem || {};
+    var resumo = Object.keys(cont).map(function (k) { return cont[k] + " " + (PER_CV_DIARIO[k] || k); }).join(" · ");
+    var ia = (x.ia || []).map(function (i) { return String(i.quem || "IA").split(" ")[0] + ": " + i.novas + " dedução(ões) nova(s)"; }).join(" · ");
+    return "<li>" + ui.tag(f.data(x.dia), "neutro") + "<span><b>" + esc(resumo || "nada mudou") + "</b>" + (ia ? "<small>" + esc(ia) + "</small>" : "") +
+      x.itens.slice(0, 10).map(function (it) { return "<small>" + esc(it.texto) + "</small>"; }).join("") +
+      (x.itens.length > 10 ? "<small>" + esc("e mais " + (x.itens.length - 10) + " acontecimento(s) neste dia") + "</small>" : "") + "</span></li>";
+  };
+  return ui.secao("Diário de aprendizado", "o que a IA propôs, confirmou, derrubou, uniu, contestou e esqueceu, dia a dia (14 dias)") +
+    '<div class="cartao"><ul class="cv-lista">' + di.slice(0, 4).map(linha).join("") + "</ul></div>" +
+    (di.length > 4 ? ui.retratil({ id: "per-cv-diario-resto", titulo: "Dias anteriores", icone: "calendario", sub: esc((di.length - 4) + " dia(s)"),
+                                   corpo: '<div class="cartao"><ul class="cv-lista">' + di.slice(4).map(linha).join("") + "</ul></div>" }) : "");
+}
 var PER_CV_TIPO = { texto: "Texto", audio: "Áudio", imagem: "Imagem", video: "Vídeo", documento: "Documento", figurinha: "Figurinha",
                     reacao: "Reação", botao: "Botão", localizacao: "Localização", contato: "Contato", outro: "Outro" };
 var PER_CV_MIDIA = { audio: 1, imagem: 1, video: 1, documento: 1 };
@@ -1235,14 +1365,24 @@ function perCvDeducao(ui, x) {
   var f = ui.fmt, esc = ui.esc, sit = PER_CV_SIT[x.status] || [x.status, "neutro"], cob = x.cobertura || {};
   var t = (x.testes || [])[x.testes && x.testes.length ? x.testes.length - 1 : 0] || null;
   var h = '<div class="cartao cv-ded"><div class="topo"><div><h3>' + esc(x.nome) + '</h3><div class="cap">' +
-    esc((x.sobre === "mensagem" ? "Sobre a mensagem" : "Sobre a pessoa") + " · proposta por " + (x.proposto_por || "IA") + " em " + f.data(x.proposta_em) +
+    esc((PER_CV_SOBRE[x.sobre] || x.sobre) + " · proposta por " + (x.proposto_por || "IA") + " em " + f.data(x.proposta_em) +
         (x.valendo_desde ? " · valendo desde " + f.data(x.valendo_desde) : "")) + "</div></div>" + ui.tag(sit[0], sit[1]) + "</div>";
+  var selos = [];
+  if (x.em_disputa) selos.push(ui.tag("Em disputa com a " + x.em_disputa, "atencao"));
+  if (x.contestada) selos.push(ui.tag("Contestada pela IA", "atencao"));
+  if (x.contestacao_resistida) selos.push(ui.tag("Resistiu à contestação", "bom"));
+  if (x.parecida_com) selos.push(ui.tag("Parecida com a " + x.parecida_com, "neutro"));
+  if (x.forca_atual != null && x.status === "valendo") selos.push(ui.tag("Força hoje " + f.num(x.forca_atual), "neutro"));
+  if (selos.length) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">' + selos.join("") + "</div>";
+  if (x.contestada) h += '<p class="cv-nota">' + esc("Contestada por " + (x.contestada.por || "IA") + " em " + f.data(x.contestada.dia) + ": " + x.contestada.porque +
+    " Ela é testada de novo e cai na primeira falha.") + "</p>";
   h += "<p>" + esc(x.o_que_significa) + "</p>";
   h += '<dl class="cv-dl"><dt>Como o sistema reconhece</dt><dd>' + esc(x.definicao_em_palavras) + "</dd>";
   if (x.porque) h += "<dt>Por que a IA pensou nisso</dt><dd>" + esc(x.porque) + "</dd>";
   h += "<dt>Efeito</dt><dd>" + esc(PER_CV_EFEITO[x.efeito] || x.efeito) +
     (x.sobre === "mensagem" && x.efeito !== "neutro" && x.status !== "valendo" ? " (só passa a valer no estudo depois de confirmada duas vezes)" : "") + "</dd>";
-  h += "<dt>Quantos cabem</dt><dd>" + esc(f.num(cob.contatos || 0) + " contatos" + (cob.mensagens != null ? " · " + f.num(cob.mensagens) + " mensagens" : "") +
+  h += "<dt>Quantos cabem</dt><dd>" + esc(cob.envios != null ? f.num(cob.envios) + " envios · " + f.num(cob.pessoas || 0) + " pessoas" :
+    f.num(cob.contatos || 0) + " contatos" + (cob.mensagens != null ? " · " + f.num(cob.mensagens) + " mensagens" : "") +
     (cob.parecidos_na_base ? " · " + f.num(cob.parecidos_na_base) + " parecidos na base que nunca escreveu" : "")) + "</dd></dl>";
   if (t && t.suficiente) {
     h += '<div class="cv-teste"><b>' + esc(t.etapa === "prova" ? "Teste na metade de prova (que a IA não viu)" : "Teste com os contatos que escreveram depois") +
@@ -1269,7 +1409,8 @@ function perConversas(ui, d, s) {
   if (!c) return ui.aviso("O estudo das conversas ainda não rodou. Ele roda sozinho na rotina, antes do estudo de Personas.", "info");
   var t = c.totais || {}, deds = c.deducoes || [], fa = c.fatos || {};
   var por = function (lista) { return deds.filter(function (x) { return lista.indexOf(x.status) >= 0; }); };
-  var vivas = por(["valendo", "confirmada na prova"]), teste = por(["proposta", "não deu para testar"]), caidas = por(["não se sustentou", "substituída", "encerrada"]);
+  var vivas = por(["valendo", "confirmada na prova"]), teste = por(["proposta", "não deu para testar"]), caidas = por(["não se sustentou", "substituída", "encerrada", "unida"]);
+  caidas.sort(function (a, b) { return String(b.fim_em || "").localeCompare(String(a.fim_em || "")); });
   vivas.sort(function (a, b) { return (b.status === "valendo") - (a.status === "valendo") || (b.forca || 0) - (a.forca || 0); });
   var comPerfil = d.pessoas.conversa ? s.idx.filter(function (i) { return d.dic.conversa[d.pessoas.conversa[i]]; }).length : 0;
   var midiaDica = esc("<b>Por que não dá para validar</b><div class=\"txt\">Áudio, foto, vídeo e documento: a Central não baixa o conteúdo, por privacidade. " +
@@ -1281,6 +1422,12 @@ function perConversas(ui, d, s) {
     ui.tile("Pessoas com perfil", esc(f.num(comPerfil)), "no filtro, pelo que a IA deduziu", "var(--s3)") +
     '<div class="tile" style="--barra:var(--s7)" data-dica="' + midiaDica + '"><div class="rot">Não dá para validar ' + ui.icone("info") + '</div><div class="val">' +
       esc(f.num(t.midias)) + '</div><div class="nota">áudio, foto, vídeo e documento</div></div></div>';
+
+  // Versão 2: o que mudou (radar), por produto e template, o que a IA sabe hoje e o diário de aprendizado
+  h += perCvNovidades(ui, c);
+  h += perCvProdutos(ui, c);
+  h += perCvLeis(ui, c);
+  h += perCvDiario(ui, c);
 
   // Os fatos: medidos, sem interpretação
   h += ui.secao("Os fatos", "medidos de todas as mensagens · nenhuma conclusão aqui: as conclusões são da IA, mais abaixo");
@@ -1322,6 +1469,20 @@ function perConversas(ui, d, s) {
     h += ui.retratil({ id: "per-cv-teste", titulo: "Em teste", sub: esc(f.num(teste.length) + " dedução(ões) esperando base para o teste"), icone: "relogio", aberto: !vivas.length,
                        corpo: '<div class="grade g2 cv-deds">' + teste.map(function (x) { return perCvDeducao(ui, x); }).join("") + "</div>" });
   }
+  var disp = c.conflitos || [];
+  if (disp.length) {
+    var nomeDe = {};
+    deds.forEach(function (x) { nomeDe[x.id] = x.nome; });
+    h += ui.retratil({ id: "per-cv-disputas", titulo: "Disputas entre deduções", icone: "alerta",
+      sub: esc(f.num(disp.length) + " par(es) que cobrem as mesmas mensagens com efeitos contrários · a nova só vale se vencer a antiga"),
+      corpo: '<div class="cartao"><ul class="cv-lista">' + disp.map(function (x) {
+        return "<li>" + ui.tag(x.situacao ? "Resolvida" : "Aberta", x.situacao ? "neutro" : "atencao") + "<span><b>" +
+          esc(x.desafiante + " \"" + (nomeDe[x.desafiante] || "") + "\" (" + (PER_CV_EFEITO[x.efeitos[1]] || x.efeitos[1]) + ") × " + x.incumbente + " \"" +
+              (nomeDe[x.incumbente] || "") + "\" (" + (PER_CV_EFEITO[x.efeitos[0]] || x.efeitos[0]) + ")") + "</b><small>" +
+          esc(f.num(x.comum) + " mensagens em comum (" + f.pct(x.sobreposicao) + " da menor) · desde " + f.data(x.desde) + (x.situacao ? " · " + x.situacao : "")) +
+          "</small></span></li>";
+      }).join("") + "</ul></div>" });
+  }
   if (caidas.length || (c.recusadas || []).length) {
     var rec = c.recusadas || [];
     h += ui.retratil({ id: "per-cv-caidas", titulo: "O que não se sustentou", icone: "xis",
@@ -1342,12 +1503,13 @@ function perConversas(ui, d, s) {
 
   // O que a IA descobriu e sugere
   var desc = c.descobertas || [], sug = c.sugestoes || [], est = c.estrategias || [], inv = c.investigando || [];
-  if (desc.length || sug.length || est.length || inv.length) {
-    h += ui.secao("O que a IA descobriu e sugere", "Groq todo dia · Claude na revisão de segunda · os números são conferidos com os dados");
+  if (desc.length || sug.length || est.length || inv.length || (c.agenda || []).length) {
+    h += ui.secao("O que a IA descobriu e sugere", "Groq todo dia · Claude na revisão de segunda e quando o radar acha uma novidade forte · os números são conferidos com os dados");
     if (desc.length) {
       h += '<div class="grade g3">' + desc.map(function (x) {
         var tp = { alta: "bom", "média": "atencao", baixa: "neutro" }[x.confianca] || "neutro";
-        return '<div class="cartao"><div class="topo"><div><h3>' + esc(x.titulo) + '</h3><div class="cap">' + esc((x.por || "IA") + " · " + f.data(x.dia)) + "</div></div>" +
+        return '<div class="cartao"><div class="topo"><div><h3>' + esc(x.titulo) + '</h3><div class="cap">' + esc((x.por || "IA") + " · " + f.data(x.dia) +
+                 (x.vezes > 1 ? " · a IA chegou a isto " + x.vezes + " vezes" : "")) + "</div></div>" +
           ui.tag("Confiança " + (x.confianca || "média"), tp) + "</div><p>" + esc(x.texto) + "</p></div>";
       }).join("") + "</div>";
     }
@@ -1360,7 +1522,15 @@ function perConversas(ui, d, s) {
     var lado = [];
     if (sug.length) lado.push(bloco("Para levar aos anunciantes", "palavras, CTA e abordagens · os templates aprovados não mudam", sug));
     if (est.length) lado.push(bloco("Estratégias", "com os templates já aprovados: qual usar, horário e público", est, "para_quem"));
-    if (inv.length) lado.push(bloco("O que a IA está investigando agora", "ela volta a isso na próxima rodada", inv));
+    var ag = c.agenda || [];
+    if (ag.length) {
+      lado.push('<div class="cartao"><div class="topo"><div><h3>A agenda da IA</h3><div class="cap">o que ela deixou para a próxima rodada · o sistema responde antes de ela começar</div></div></div>' +
+        '<ul class="cv-lista">' + ag.map(function (a) {
+          var r = a.resposta || {}, st = !a.consulta ? "texto livre: ela investiga com as ferramentas" :
+            a.respondida_em ? "respondida em " + f.data(a.respondida_em) + (r.contatos != null ? " · " + (typeof r.contatos === "number" ? f.num(r.contatos) + " pessoas no grupo" : r.contatos) : "") : "responde na próxima rodada";
+          return "<li><span><b>" + esc(a.texto) + "</b><small>" + esc((a.por || "IA") + " · " + f.data(a.criada) + " · " + st) + "</small></span></li>";
+        }).join("") + "</ul></div>");
+    } else if (inv.length) lado.push(bloco("O que a IA está investigando agora", "ela volta a isso na próxima rodada", inv));
     if (lado.length) h += '<div class="grade g' + Math.min(3, lado.length) + '" style="margin-top:14px">' + lado.join("") + "</div>";
   }
 
@@ -1372,10 +1542,20 @@ function perConversas(ui, d, s) {
     }).join("") + "</ul></div>";
   }
 
-  h += ui.retratil({ id: "per-cv-como", titulo: "Como a IA trabalha nas conversas", icone: "info", sub: "privacidade e o teste que mantém a IA honesta",
+  var mm = c.memoria || {};
+  h += ui.retratil({ id: "per-cv-como", titulo: "Como a IA trabalha e aprende", icone: "info", sub: "o radar, a memória em camadas, a privacidade e o teste que mantém a IA honesta",
     corpo: '<div class="cartao"><ul class="cv-lista">' + [
+      "O radar olha todo dia cada template e produto nos envios: entrega, leitura, tempo até ler, cliques da Meta e quem escreveu. Produto ou template novo, template sem catálogo, diferenças e mudanças viram novidades, e a IA investiga primeiro o que é novo.",
+      "Quando chega um template sem catálogo, a IA lê o nome e o começo do texto aprovado e preenche a linha do catálogo (produto, anunciante, oferta). A linha diz que foi a IA: confira.",
+      "Além das mensagens e das pessoas, a IA estuda os envios: como cada produto e template é lido e respondido, e por quem. É assim que ela aprende o comportamento por produto.",
+      "A memória tem camadas. O núcleo (" + f.num(mm.leis || 0) + " leis e " + f.num(mm.licoes || 0) + " lições) vai em todo pedido. Os episódios (" + f.num(mm.episodios || 0) +
+        ") guardam o que aconteceu e quando. As preferências (" + f.num(mm.preferencias || 0) + ") guardam cada proposta com o resultado e viram exemplo do que passa e do que cai.",
+      "A cada rodada, uma busca na memória (por palavras e por pedaços de palavras, com peso para o que é recente e forte) traz o que está ligado às novidades. A IA não recebe tudo: recebe o que importa hoje.",
+      "Consolidação: deduções que cobrem quase as mesmas mensagens com o mesmo efeito são unidas; uma proposta igual a uma que já caiu é barrada; duas com efeitos contrários entram em disputa, e a nova só vale se vencer a antiga.",
+      "Esquecimento: a força de cada lei cai com o tempo se nada a confirma de novo, e a descoberta vista uma vez só, sem novo apoio, sai da memória em cerca de duas semanas.",
+      "Antes do teste, um crítico de outra família de IA recusa o que contradiz o que já se sabe. A IA também pode contestar uma dedução que já vale: ela é testada de novo e cai na primeira falha.",
       "Fixos são só os fatos medidos: tipo, tempo até a resposta, se a nossa mensagem foi lida, forma do texto, repetição e horário. Nenhuma categoria vem pronta: as deduções e os nomes são da IA.",
-      "Os contatos se dividem em duas metades fixas. A IA só vê os números de uma; cada dedução é testada na outra e, depois, nos contatos que escreverem depois dela.",
+      "As pessoas se dividem em duas metades fixas. A IA só vê os números de uma; cada dedução é testada na outra e, depois, nos contatos e envios que vierem depois dela.",
       "A IA não vê mensagens nem nomes: só somas de grupos com 5 ou mais contatos e trechos que vieram de 5 ou mais números diferentes.",
       "Links e e-mails viram uma marca antes de tudo: nunca são abertos nem acessados, nem pela IA nem pelo sistema.",
       "Ninguém recebe mensagem por causa deste estudo, e quem escreveu não fica sabendo que a mensagem foi lida aqui.",
