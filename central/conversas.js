@@ -1,4 +1,4 @@
-/* Central SuperAdds · Conversas · montado em 14/12/2026 11:09 (central/montar.py). Não edite aqui: edite ui/ e paginas/. */
+/* Central SuperAdds · Conversas · montado em 14/12/2026 11:43 (central/montar.py). Não edite aqui: edite ui/ e paginas/. */
 (function () {
 "use strict";
 var CFG = {"pagina": "conversas", "titulo": "Conversas", "alvo": "central-superadds", "porteiro": "https://superadds-central.mkt-7c4.workers.dev", "dados": ["https://raw.githubusercontent.com/SupertrocoWeb/painel/main/central/conversas.json", "https://cdn.jsdelivr.net/gh/SupertrocoWeb/painel@main/central/conversas.json"], "sessao_continua": false, "paginas": [{"id": "inicio", "nome": "Início", "icone": "casa", "url": "https://supertroco-4.rds.land/inicio"}, {"id": "conversas", "nome": "Conversas", "icone": "conversa", "url": "https://retail-media.superadds.com.br/superadds-conversas", "abas": [{"id": "anunciantes", "nome": "Anunciantes"}, {"id": "supertroco", "nome": "Supertroco"}]}, {"id": "personas", "nome": "Personas", "icone": "pessoas", "url": "https://retail-media.superadds.com.br/super-adds-personas", "abas": [{"id": "visao", "nome": "Visão geral"}, {"id": "comportamento", "nome": "Comportamento"}, {"id": "rotina", "nome": "Rotina"}, {"id": "pessoas", "nome": "Pessoas"}, {"id": "conversas", "nome": "Conversas"}]}, {"id": "financeiro", "nome": "Financeiro", "icone": "carteira", "url": "https://retail-media.superadds.com.br/superadds-financeiro"}, {"id": "estrategia", "nome": "Estratégia", "icone": "alvo", "url": "https://retail-media.superadds.com.br/superadds-estrategias"}, {"id": "ia", "nome": "Cérebro (IA)", "icone": "ia", "url": "https://retail-media.superadds.com.br/superadds-ia-brain", "abas": [{"id": "visao", "nome": "Visão geral"}, {"id": "por-dentro", "nome": "Por dentro"}]}, {"id": "dev", "nome": "Desenvolvedor", "icone": "codigo", "url": "https://retail-media.superadds.com.br/superadds-for-devs"}, {"id": "orcamento", "nome": "Orçamento", "icone": "calc", "url": "https://retail-media.superadds.com.br/superadds-base"}]};
@@ -1031,12 +1031,13 @@ var CV_CATEGORIA = { marketing: "Mensagem da campanha", utility: "Mensagem de ut
 var CV_SITUACAO = { sent: "Enviada", delivered: "Entregue", read: "Lida pela pessoa", failed: "Não entregue" };
 function cvBolhaNossa(m, ui, seq) {
   var nome = CV_CATEGORIA[m.categoria] || "Mensagem enviada", t = m.tempos || {};
-  var dica = "<b>" + ui.esc(nome) + "</b>" + ["sent", "delivered", "read", "failed"].filter(function (s) { return t[s]; }).map(function (s) {
+  var dica = "<b>" + ui.esc(nome) + "</b>" + (m.template ? ui.linhaDica("Template", m.template) : "") + ["sent", "delivered", "read", "failed"].filter(function (s) { return t[s]; }).map(function (s) {
     return ui.linhaDica(CV_SITUACAO[s], cvDia(t[s]) + " · " + cvHora(t[s]));
   }).join("") + (m.erro ? '<div class="txt" style="margin-top:4px">Erro ' + ui.esc(String(m.erro.codigo)) + ": " + ui.esc(m.erro.explicacao) + "</div>" : "") +
     '<div class="txt" style="margin-top:4px;opacity:.8">O texto do template não fica no banco do webhook: aqui aparece só que a mensagem foi enviada e o que aconteceu com ela.</div>';
   var tique = m.situacao === "failed" ? "" : '<span class="' + (m.situacao === "read" ? "lida" : "") + '">' + cvIc(m.situacao === "sent" ? "um" : "dois") + "</span>";
   return '<div class="wa-b out' + seq + '" data-dica="' + ui.esc(dica) + '"><span class="wa-nossa">' + cvIc("campanha") + ui.esc(nome) + "</span>" +
+    (m.template ? '<div class="wa-txt wa-tpl">' + ui.esc(m.template) + "</div>" : "") +
     (m.situacao === "failed" ? ui.tag("Não entregue", "critico") : "") + '<span class="wa-h">' + ui.esc(cvHora(m.quando)) + tique + "</span></div>";
 }
 function cvMensagens(cv, ui) {
